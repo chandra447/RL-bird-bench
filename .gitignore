@@ -1,0 +1,5 @@
+docker-play
+train
+/__pycache__/
+__pycache__
+*.egg-info

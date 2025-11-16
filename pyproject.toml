@@ -1,0 +1,28 @@
+[project]
+name = "rl-bird-bench"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+
+
+dependencies = [
+  "torch>=2.0.0",
+  "transformers>=4.40.0",
+  "datasets>=2.18.0",
+  # Install OpenEnv directly from GitHub. Pin to a branch, tag, or commit if desired:
+  # Use @main or @<commit-sha> to pin.
+  "OpenEnv @ git+https://github.com/meta-pytorch/OpenEnv.git@main#egg=OpenEnv",
+  "fastapi>=0.110.0",
+  "uvicorn[standard]>=0.28.0",
+  "numpy>=1.24.0",
+  "pyyaml>=6.0",
+  "requests>=2.31.0",
+  "openenv-core>=0.1.0",
+  "func-timeout>=4.3.5",
+  "ipykernel>=7.1.0",
+]
+
+[project.scripts]
+# run: python -m pip install .  then `myapp-serve` will be available
+myapp-serve = "myapp.cli:serve"
