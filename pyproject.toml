@@ -21,6 +21,7 @@ dependencies = [
   "openenv-core>=0.1.0",
   "func-timeout>=4.3.5",
   "ipykernel>=7.1.0",
+  "trackio>=0.9.0",
 ]
 
 [project.scripts]
