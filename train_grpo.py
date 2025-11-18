@@ -149,16 +149,7 @@ def main():
     print("Loading dataset...")
     dataset = load_dataset("birdsql/bird23-train-filtered", split="train")
     
-    # 2. Format Prompts
-    print("Formatting prompts...")
-    def format_prompt(example):
-        schema = get_schema(example['db_id'])
-        prompt = f"{SYSTEM_PROMPT}\n\nSchema:\n{schema}\n\nQuestion: {example['question']}\nSQL:"
-        return {"prompt": prompt}
-    
-    dataset = dataset.map(format_prompt)
-    
-    # 3. Load Model with Unsloth
+    # 3. Load Model with Unsloth (Load tokenizer first for template)
     print(f"Loading model {MODEL_NAME}...")
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name = MODEL_NAME,
@@ -166,6 +157,28 @@ def main():
         dtype = None, # Auto detection
         load_in_4bit = True, # Efficient for 8B
     )
+
+    # 2. Format Prompts using apply_chat_template
+    print("Formatting prompts...")
+    def format_prompt(example):
+        schema = get_schema(example['db_id'])
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"Schema:\n{schema}\n\nQuestion: {example['question']}"}
+        ]
+        # Apply chat template
+        # We don't add generation prompt here because TRL/Unsloth might handle it, 
+        # but usually for training we want the full prompt.
+        # However, GRPO expects "prompt" column.
+        # The example uses apply_chat_template with add_generation_prompt=True
+        prompt = tokenizer.apply_chat_template(
+            messages, 
+            tokenize=False, 
+            add_generation_prompt=True
+        )
+        return {"prompt": prompt}
+    
+    dataset = dataset.map(format_prompt)
     
     # 4. Add LoRA Adapters
     print("Adding LoRA adapters...")
@@ -197,6 +210,7 @@ def main():
         max_steps = 1000, # Demo run, adjust as needed
         bf16 = is_bfloat16_supported(),
         fp16 = not is_bfloat16_supported(),
+        report_to = "none", # Or "wandb" if configured
     )
     
     # 6. Initialize GRPO Trainer
