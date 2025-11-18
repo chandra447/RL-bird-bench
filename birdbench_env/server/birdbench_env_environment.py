@@ -186,25 +186,59 @@ class BirdBenchEnvironment(Environment):
     def _calculate_reward(self, gen_success: bool, gold_success: bool,
                             gen_results: Optional[List[Tuple]],
                             gold_results: Optional[List[Tuple]])-> Tuple[float, str]:
-        """Simple 3 level reward calcualtion
-        Returns:
-        (reward, reward_reason)
         """
-        #Check if results match (if both executed)
-        results_match = False
-        if gen_success and gold_success and gen_results and gold_results:
-            results_match = frozenset(gen_results) == frozenset(gold_results)
-
+        Calculate reward with soft matching for partial correctness.
+        
+        Returns:
+            (reward, reward_reason)
+        """
+        # If generation failed, 0 reward
         if not gen_success:
-            reward = 0.0
-            reason = "SQL execution failed"
-        elif results_match:
-            reward = 1.0
-            reason = "Correct results"
-        else:
-            reward = 0.1
-            reason = "Incorrect results but executed successfully"
-        return reward, reason
+            return 0.0, "SQL execution failed"
+            
+        # If gold failed (shouldn't happen usually), we can't compare
+        if not gold_success:
+            return 0.0, "Gold SQL execution failed"
+            
+        # If both are empty, it's a match (e.g. empty set result)
+        if not gen_results and not gold_results:
+            return 1.0, "Correct results (both empty)"
+            
+        # If one is empty and other is not, 0 reward (or small penalty?)
+        if not gen_results or not gold_results:
+             # One is empty, the other is not.
+             # We could give a small reward if the query was valid SQL, 
+             # but result-wise it's wrong.
+             return 0.1, "Incorrect results (one empty)"
+
+        # Convert to sets for comparison
+        # Note: This ignores ordering, which is usually fine for SQL unless ORDER BY is strict
+        # For strict ordering, we'd need list comparison.
+        # Using frozenset for set operations
+        gen_set = set(gen_results)
+        gold_set = set(gold_results)
+        
+        # Exact match
+        if gen_set == gold_set:
+            return 1.0, "Correct results"
+            
+        # Jaccard Similarity for soft match
+        # Intersection / Union
+        intersection = gen_set.intersection(gold_set)
+        union = gen_set.union(gold_set)
+        
+        if not union: # Should be covered by empty check, but safety first
+            return 1.0, "Correct results (both empty)"
+            
+        jaccard_score = len(intersection) / len(union)
+        
+        # We scale the soft reward to be between 0.1 and 1.0
+        # If jaccard is 0, we still give 0.1 for valid execution
+        # If jaccard is 1.0, we give 1.0
+        # Linear interpolation: 0.1 + 0.9 * jaccard
+        reward = 0.1 + (0.9 * jaccard_score)
+        
+        return reward, f"Partial match (Jaccard: {jaccard_score:.2f})"
 
         
 
